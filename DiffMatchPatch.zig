@@ -476,7 +476,7 @@ fn diffBisect(
             var y2: isize = x2 - k2;
             while (x2 < before_length and y2 < after_length and
                 before[@intCast(before_length - x2 - 1)] ==
-                after[@intCast(after_length - y2 - 1)])
+                    after[@intCast(after_length - y2 - 1)])
             {
                 x2 += 1;
                 y2 += 1;
@@ -1185,9 +1185,9 @@ fn diffCleanupSemanticScore(one: []const u8, two: []const u8) usize {
     const blankLine2 = lineBreak2 and
         // BLANKLINESTART.IsMatch(two);
         (std.mem.startsWith(u8, two, "\n\n") or
-        std.mem.startsWith(u8, two, "\r\n\n") or
-        std.mem.startsWith(u8, two, "\n\r\n") or
-        std.mem.startsWith(u8, two, "\r\n\r\n"));
+            std.mem.startsWith(u8, two, "\r\n\n") or
+            std.mem.startsWith(u8, two, "\n\r\n") or
+            std.mem.startsWith(u8, two, "\r\n\r\n"));
 
     if (blankLine1 or blankLine2) {
         // Five points for blank lines.
@@ -1268,8 +1268,8 @@ pub fn diffCleanupEfficiency(
             // <ins>A</ins><del>B</del>X<del>C</del>
             if ((last_equality.Length != 0) and
                 ((pre_ins and pre_del and post_ins and post_del) or
-                ((last_equality.Length < dmp.diff_edit_cost / 2) and
-                ((if (pre_ins) 1 else 0) + (if (pre_del) 1 else 0) + (if (post_ins) 1 else 0) + (if (post_del) 1 else 0)) == 3)))
+                    ((last_equality.Length < dmp.diff_edit_cost / 2) and
+                        ((if (pre_ins) 1 else 0) + (if (pre_del) 1 else 0) + (if (post_ins) 1 else 0) + (if (post_del) 1 else 0)) == 3)))
             {
                 // Duplicate record.
                 try diffs.insert(
@@ -1508,34 +1508,36 @@ test diffLinesToChars {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
 
-    // Convert lines down to characters.
-    var tmp_array_list = std.ArrayList([]const u8).init(arena.allocator());
-    try tmp_array_list.append("");
-    try tmp_array_list.append("alpha\n");
-    try tmp_array_list.append("beta\n");
+    const allocator = arena.allocator();
 
-    var result = try diffLinesToChars(arena.allocator(), "alpha\nbeta\nalpha\n", "beta\nalpha\nbeta\n");
+    // Convert lines down to characters.
+    var tmp_array_list = std.ArrayList([]const u8).empty;
+    try tmp_array_list.append(allocator, "");
+    try tmp_array_list.append(allocator, "alpha\n");
+    try tmp_array_list.append(allocator, "beta\n");
+
+    var result = try diffLinesToChars(allocator, "alpha\nbeta\nalpha\n", "beta\nalpha\nbeta\n");
     try testing.expectEqualStrings("\u{0001}\u{0002}\u{0001}", result.chars_1); // Shared lines #1
     try testing.expectEqualStrings("\u{0002}\u{0001}\u{0002}", result.chars_2); // Shared lines #2
     try testing.expectEqualDeep(tmp_array_list.items, result.line_array.items); // Shared lines #3
 
     tmp_array_list.items.len = 0;
-    try tmp_array_list.append("");
-    try tmp_array_list.append("alpha\r\n");
-    try tmp_array_list.append("beta\r\n");
-    try tmp_array_list.append("\r\n");
+    try tmp_array_list.append(allocator, "");
+    try tmp_array_list.append(allocator, "alpha\r\n");
+    try tmp_array_list.append(allocator, "beta\r\n");
+    try tmp_array_list.append(allocator, "\r\n");
 
-    result = try diffLinesToChars(arena.allocator(), "", "alpha\r\nbeta\r\n\r\n\r\n");
+    result = try diffLinesToChars(allocator, "", "alpha\r\nbeta\r\n\r\n\r\n");
     try testing.expectEqualStrings("", result.chars_1); // Empty string and blank lines #1
     try testing.expectEqualStrings("\u{0001}\u{0002}\u{0003}\u{0003}", result.chars_2); // Empty string and blank lines #2
     try testing.expectEqualDeep(tmp_array_list.items, result.line_array.items); // Empty string and blank lines #3
 
     tmp_array_list.items.len = 0;
-    try tmp_array_list.append("");
-    try tmp_array_list.append("a");
-    try tmp_array_list.append("b");
+    try tmp_array_list.append(allocator, "");
+    try tmp_array_list.append(allocator, "a");
+    try tmp_array_list.append(allocator, "b");
 
-    result = try diffLinesToChars(arena.allocator(), "a", "b");
+    result = try diffLinesToChars(allocator, "a", "b");
     try testing.expectEqualStrings("\u{0001}", result.chars_1); // No linebreaks #1.
     try testing.expectEqualStrings("\u{0002}", result.chars_2); // No linebreaks #2.
     try testing.expectEqualDeep(tmp_array_list.items, result.line_array.items); // No linebreaks #3.
@@ -1570,22 +1572,24 @@ test diffCharsToLines {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
 
+    const allocator = arena.allocator();
+
     try testing.expect((Diff.init(.equal, "a")).eql(Diff.init(.equal, "a")));
     try testing.expect(!(Diff.init(.insert, "a")).eql(Diff.init(.equal, "a")));
     try testing.expect(!(Diff.init(.equal, "a")).eql(Diff.init(.equal, "b")));
     try testing.expect(!(Diff.init(.equal, "a")).eql(Diff.init(.delete, "b")));
 
     // Convert chars up to lines.
-    var diffs = std.ArrayList(Diff).init(arena.allocator());
-    try diffs.appendSlice(&.{
-        Diff{ .operation = .equal, .text = try arena.allocator().dupe(u8, "\u{0001}\u{0002}\u{0001}") },
-        Diff{ .operation = .insert, .text = try arena.allocator().dupe(u8, "\u{0002}\u{0001}\u{0002}") },
+    var diffs = std.ArrayList(Diff).empty;
+    try diffs.appendSlice(allocator, &.{
+        Diff{ .operation = .equal, .text = try allocator.dupe(u8, "\u{0001}\u{0002}\u{0001}") },
+        Diff{ .operation = .insert, .text = try allocator.dupe(u8, "\u{0002}\u{0001}\u{0002}") },
     });
-    var tmp_vector = std.ArrayList([]const u8).init(arena.allocator());
-    try tmp_vector.append("");
-    try tmp_vector.append("alpha\n");
-    try tmp_vector.append("beta\n");
-    try diffCharsToLines(arena.allocator(), diffs.items, tmp_vector.items);
+    var tmp_vector = std.ArrayList([]const u8).empty;
+    try tmp_vector.append(allocator, "");
+    try tmp_vector.append(allocator, "alpha\n");
+    try tmp_vector.append(allocator, "beta\n");
+    try diffCharsToLines(allocator, diffs.items, tmp_vector.items);
 
     try testing.expectEqualDeep(@as([]const Diff, &[_]Diff{
         Diff.init(.equal, "alpha\nbeta\nalpha\n"),
@@ -1890,21 +1894,21 @@ test diffCleanupSemanticLossless {
 
 fn rebuildtexts(allocator: std.mem.Allocator, diffs: DiffList) ![2][]const u8 {
     var text = [2]std.ArrayList(u8){
-        std.ArrayList(u8).init(allocator),
-        std.ArrayList(u8).init(allocator),
+        std.ArrayList(u8).empty,
+        std.ArrayList(u8).empty,
     };
 
     for (diffs.items) |myDiff| {
         if (myDiff.operation != .insert) {
-            try text[0].appendSlice(myDiff.text);
+            try text[0].appendSlice(allocator, myDiff.text);
         }
         if (myDiff.operation != .delete) {
-            try text[1].appendSlice(myDiff.text);
+            try text[1].appendSlice(allocator, myDiff.text);
         }
     }
     return .{
-        try text[0].toOwnedSlice(),
-        try text[1].toOwnedSlice(),
+        try text[0].toOwnedSlice(allocator),
+        try text[1].toOwnedSlice(allocator),
     };
 }
 
